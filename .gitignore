@@ -1,3 +1,9 @@
 ./work/
 ./aln/
 ./initialize/
+./de_analysis/
+./dtu_analysis/
+./.nextflow/
+./nextflow
+./cts/
+
