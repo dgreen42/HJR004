@@ -348,6 +348,22 @@ ramna <- function(x) {
     return(y)
 }
 
+na.to.zero <- function(x) {
+    y <- NULL
+    count <- 1
+    for (i in x) {
+        if (is.na(i)) {
+            y[count] <- 0
+            count <- count + 1
+        } else {
+            y[count] <- i
+            count <- count + 1
+        }
+    }
+    return(y)
+
+}
+
 nan.to.zero <- function(x) {
     y <- NULL
     count <- 1
@@ -554,13 +570,9 @@ isoformProp2 <- function(counts) {
         }
     }
 
-    write.csv(props, "dex_isoform_proportions.csv")
-    write.csv(nodprop, "dex_isoform_proportions_nod.csv")
-    write.csv(irtprop, "dex_isoform_proportions_irt.csv")
-    write.csv(mrtprop, "dex_isoform_proportions_mrt.csv")
 }
 
-isoformProp3 <- function(counts, padj) {
+isoformProp3 <- function(counts, padj = NA) {
     cores <- parallel::detectCores() - 1
     cluster <- parallel::makeCluster(
         cores,
@@ -569,7 +581,10 @@ isoformProp3 <- function(counts, padj) {
     doParallel::registerDoParallel(cl = cluster)
     print(foreach::getDoParRegistered())
     print(foreach::getDoParWorkers())
-
+    # genes <- counts$GENEID
+    # if(!is.na(padj)) {
+    #     genes <- unique(padj$geneID)
+    # }
     genes <- unique(padj$geneID)
     isoprops <- foreach(
         gene = genes,
@@ -813,7 +828,7 @@ plotHeatmapIso <- function(propTable, gene, ctable = NULL, color, title = NULL, 
             count <- count + 1
         }
         xmin <- max(xlimit) + 0.25
-        xmax <- max(xlimit) + 1.25
+        xmax <- max(xlimit) + 1.3
         ymin <- max(ylimit) * 0.2
         ymax <- max(ylimit) * 0.92
         xleg <- c(xmin, xmax, xmax, xmin)
@@ -1214,8 +1229,8 @@ plotIsoformLFC <- function(props1, props2, contrast1, contrast2, lfc, gene, acro
     )
 }
 
-plotMultiReg <- function(genes, cts, lfc, acrotable, conversion_table) {
-    par(mai = c(1,1,1,3))
+plotMultiReg <- function(genes, cts, lfc, acrotable, conversion_table, include_tx = NULL, no_title = NULL, cols = NULL) {
+    par(mai = c(1,1,1.5,2))
     for(gene in genes) {
         subset <- cts[cts$GENEID == gene,]
         if(nrow(subset) == 0) {
@@ -1247,7 +1262,6 @@ plotMultiReg <- function(genes, cts, lfc, acrotable, conversion_table) {
                 }
             }
             
-            print(sub_lfc)
             
             locus <- trimws(strsplit(gene, ";")[[1]][2])
             acronym <- acrotable[acrotable$Mt5.0..r1.7..locus.tag == locus,]$ACRONYM
@@ -1262,25 +1276,49 @@ plotMultiReg <- function(genes, cts, lfc, acrotable, conversion_table) {
                 name <- name 
             }
             
+            if(!is.null(include_tx)) {
+                newlfc <- matrix(NA, nrow = length(include_tx), ncol = ncol(sub_lfc))
+                count <- 1
+                for(i in include_tx) {
+                    newlfc[count,] <- sub_lfc[rownames(sub_lfc) == i,]
+                    count <- count + 1
+                }
+                colnames(newlfc) <- colnames(sub_lfc)
+                rownames(newlfc) <- include_tx
+                sub_lfc <- newlfc
+            }
+            print(sub_lfc)
+            
+            
+            if (!is.null(cols)) {
+                bpcols <- cols
+            } else {
+                bpcols <- c()
+                for(i in 1:nrow(sub_lfc)) {
+                    bpcols <- append(bpcols, colors()[i*4])
+                }
+            }
+            
             par(xpd = F, cex = 0.8)
             barplot(sub_lfc,
+                    col = bpcols,
                     beside = TRUE,
+                    cex.axis = 1.5,
+                    cex.names = 1.5,
+                    cex.lab = 1.5,
                     legend = rownames(sub_lfc),
                     xlab = "Contrast",
                     ylab = "LFC",
-                    main = paste("LFC of", name, "Isoforms \n", locus),
                     args.legend = list(x = "right",
-                                       inset = c(-0.8, 0))
+                                       inset = c(-0.3, 0),
+                                       box.lty = 0,
+                                       cex = 1.5)
             )
-            
-            abline(h = 0, col = "black", lwd = 3)
-            abline(h = -1, col = "red", lwd = 1)
-            abline(h = -0.5, col = "blue", lwd = 1)
-            abline(h = 1, col = "red", lwd = 1)
-            abline(h = 0.5, col = "blue", lwd = 1)
+            if(is.null(no_title)) {
+                title(paste("LFC of", name, "Isoforms \n", locus), cex.main = 2)
+            }
+                
             abline(v = (length(rownames(sub_lfc)) + 1.5), col = "black", lwd = 1, lty = 2)
-            axis(2, 0.5, "0.5", tick = F)
-            axis(2, 1, "1", tick = F)
         }
     }
 }
@@ -1674,6 +1712,7 @@ id2acro <- function(ids, acrotable) {
 
 plotLFC <- function(deLfc, degenes, title = NULL, cols = NULL, minlfc = 0, acrotable = NULL, hide_legend = F) {
     lfcGene <- copyDFscructure(deLfc)
+    contrasts <- colnames(delfc)
     rnames <- NULL
     count <- 1
     for(id in rownames(degenes)) {
@@ -1701,7 +1740,8 @@ plotLFC <- function(deLfc, degenes, title = NULL, cols = NULL, minlfc = 0, acrot
             bpcols <- append(bpcols, colors()[i*4])
         }
     }
-    par(mai = c(1,1,0.75,2), xpd = T)
+    
+    par(mai = c(1,1,0.75,2.1), xpd = T)
     barplot(as.matrix(lfcGene),
             col = bpcols,
             beside = T,
@@ -1722,11 +1762,17 @@ plotLFC <- function(deLfc, degenes, title = NULL, cols = NULL, minlfc = 0, acrot
             textcex <- 0.6
         }
         legend("topright",
+               title = "Gene",
+               title.adj = 0.1,
+               title.font = 2,
+               title.cex = 1.1,
                col = bpcols,
                legend = legendnames,
                pch = 15,
-               inset = c(-0.31,0),
-               cex = textcex
+               inset = c(-0.4,0),
+               cex = textcex,
+               x.intersp = 0.3,
+               box.lty = 0
         )
     }
 }
