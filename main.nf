@@ -97,6 +97,7 @@ process stage_wise_de_analysis {
 	output:
 		path "de_sample_info.csv"
 		path "de_filtered_counts.csv"
+		path "de_model_fit.RDS"
 		path "de_mds_plot.png"
 		path "de_results_venn_diagram.png"
 		path "de_coefficients.csv"
@@ -123,6 +124,8 @@ process stage_wise_dtu_analysis {
 		val acronym_list
 	output:
 		path "taxa_to_gene_distribution.csv"
+		path "dex_dataset.RDS"
+		path "dex_results.RDS"
 		path "dex_results.csv"
 		path "dex_qvals.csv"
 		path "dex_adjusted_pval.csv"

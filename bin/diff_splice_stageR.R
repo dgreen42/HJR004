@@ -102,6 +102,9 @@ write.csv(tx2dist, "taxa_to_gene_distribution.csv")
 rownames(sampleData) <- sampleData[,1]
 sampleData <- sampleData[,2:3]
 # this is the same as cts$GENEID
+cmpOffset <- 2
+keep <- rowSums(cpm(round(tcts[,3:ncol(tcts)], digit = 0))>cmpOffset) >=2
+tcts <- tcts[keep,]
 geneForEachTx <- tx2gene[match(rownames(tcts), tx2gene[,1]),2]
 dxd <- DEXSeqDataSet(countData = round(tcts, digit = 0),
                      sampleData = sampleData,
@@ -113,7 +116,9 @@ dxd <- estimateSizeFactors(dxd)
 dxd <- estimateDispersions(dxd)
 dxd <- testForDEU(dxd, reducedModel = ~ sample + exon + group)
 dxd <- estimateExonFoldChanges(dxd, fitExpToVar = "treatment")
+saveRDS(dxd, "dex_dataset.RDS")
 dxr <- DEXSeqResults(dxd)
+saveRDS(dxr, "dex_results.RDS")
 qvalDxr <- perGeneQValue(dxr)
 
 dxrdf <- data.frame(matrix(NA, nrow = nrow(dxr), ncol = 1))
